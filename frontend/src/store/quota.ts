@@ -1,6 +1,6 @@
 // ChatGPT 剩余额度的显示规则（状态栏和 ChatGPT 账号页共用）。纯函数，方便测试。
 
-import type { QuotaWindow } from "../bridge";
+import type { ChatGPTUsage, QuotaWindow } from "../bridge";
 import { t } from "../i18n";
 
 /** 窗口名称：5 小时 / 每周，其他长度按小时或天显示。 */
@@ -44,3 +44,11 @@ export function fmtReset(resetAt: string | undefined, now = Date.now()): string 
 
 /** 套餐名：plus → Plus。 */
 export const planName = (plan?: string) => (plan ? plan.charAt(0).toUpperCase() + plan.slice(1) : "");
+
+/** 状态栏只能在查询启用且无错误时把读数称为剩余额度。 */
+export function quotaDisplayState(u: Pick<ChatGPTUsage, "limit_hit_at" | "quota_enabled" | "quota_error" | "quota">) {
+  if (u.limit_hit_at) return "exhausted";
+  if (!u.quota_enabled) return "local";
+  if (u.quota_error) return "lookup-failed";
+  return u.quota?.windows?.length ? "account" : "local";
+}

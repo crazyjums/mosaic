@@ -2,6 +2,8 @@
 // 自己画而不是引入图标库，保持依赖精简；风格统一（圆角端点、同样的描边粗细）。
 
 const PATHS: Record<string, React.ReactNode> = {
+  sidebar: <><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></>,
+  folder: <path d="M2 5a1.5 1.5 0 0 1 1.5-1.5h3L8 5h4.5A1.5 1.5 0 0 1 14 6.5v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 10.5Z" />,
   general: (
     <>
       <path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" />
