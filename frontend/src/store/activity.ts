@@ -52,3 +52,15 @@ export const attentionCount = (act: Record<string, SessionActivity>) => Object.v
 export function anyRunning(s: { running: boolean; sessionId: string | null; activity: Record<string, SessionActivity> }): boolean {
   return s.running || Object.entries(s.activity).some(([id, a]) => id !== s.sessionId && a.running);
 }
+
+/** 当前会话由权限弹窗处理，顶部入口只统计其它会话；按记录顺序打开一项。 */
+export function pendingApprovals(act: Record<string, SessionActivity>, currentId: string | null) {
+  let count = 0;
+  let sessionId: string | null = null;
+  for (const [id, value] of Object.entries(act)) {
+    if (id === currentId || value.waiting <= 0) continue;
+    count += value.waiting;
+    sessionId ??= id;
+  }
+  return { count, sessionId };
+}

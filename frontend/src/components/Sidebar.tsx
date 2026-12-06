@@ -3,6 +3,7 @@ import { useChat } from "../store/chatStore";
 import { useSettings } from "../store/settingsStore";
 import { useUIPrefs } from "../store/uiPrefs";
 import { filterSessions, GROUP_LABELS, groupSessions } from "../store/sessionGroups";
+import { pendingApprovals } from "../store/activity";
 import { useAgentPhase } from "../store/useAgentPhase";
 import EditableTitle from "./EditableTitle";
 import MosaicMark from "./MosaicMark";
@@ -28,7 +29,7 @@ function ActivityMark({ act }: { act: { running: boolean; waiting: number; unrea
   if (act.waiting > 0)
     return (
       <span className="ml-1.5 shrink-0 self-center rounded-full bg-warn/15 px-1.5 text-[10px] font-medium text-warn" title={t("这个会话在等你确认权限")}>
-        {t("待确认")}
+        {t("待审批 {n}", { n: act.waiting })}
       </span>
     );
   if (act.running)
@@ -46,6 +47,7 @@ export default function Sidebar({ onDismiss }: { onDismiss?: () => void }) {
   const usage = useChat((s) => s.sessionUsage);
   const queue = useChat((s) => s.queue);
   const activity = useChat((s) => s.activity);
+  const backgroundWaiting = pendingApprovals(activity, sessionId).count;
   const waitingHere = useChat((s) => s.permissions.length);
   const openSettings = useSettings((s) => s.show);
   const collapsed = useUIPrefs((s) => s.prefs.sidebarCollapsed) && !onDismiss;
@@ -60,6 +62,7 @@ export default function Sidebar({ onDismiss }: { onDismiss?: () => void }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector(".studio-permission-dialog[open]")) return;
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
         e.preventDefault();
         toggle();
@@ -97,6 +100,7 @@ export default function Sidebar({ onDismiss }: { onDismiss?: () => void }) {
       <div className="studio-brand flex shrink-0 items-center gap-2.5 px-3">
         <MosaicMark size="sm" state={phase} decorative={false} />
         <span className="studio-wordmark text-[17px] font-semibold tracking-tight">Mosaic</span>
+        {backgroundWaiting > 0 && <span className="shrink-0 rounded-full bg-warn/10 px-1.5 text-[10px] text-warn" title={t("其他会话有 {n} 项待审批", { n: backgroundWaiting })}>{backgroundWaiting}</span>}
         {backendKind === "demo" && <span className="studio-demo-badge shrink-0 whitespace-nowrap rounded bg-warn/15 px-1.5 py-0.5 text-[10px] text-warn">{t("演示模式")}</span>}
         <div className="flex-1" />
         <button className="rounded-ctl px-1.5 text-muted hover:bg-panel-2 hover:text-fg" onClick={toggle} title={onDismiss ? t("关闭") : t("收起会话栏（Ctrl/⌘+B）")} aria-label={onDismiss ? t("关闭") : t("收起会话栏（Ctrl/⌘+B）")}>
@@ -154,7 +158,7 @@ export default function Sidebar({ onDismiss }: { onDismiss?: () => void }) {
                     <div className="relative flex">
                       {editing !== s.id && <button
                         className="pointer-events-none absolute inset-0 rounded focus-visible:outline-2 focus-visible:outline-accent"
-                        aria-label={s.title || t("（无标题）")}
+                        aria-label={(s.title || t("（无标题）")) + (act?.waiting ? ` · ${t("待审批 {n}", { n: act.waiting })}` : "")}
                         onClick={(event) => {
                           event.stopPropagation();
                           if (s.id !== sessionId) void loadSession(s.id);

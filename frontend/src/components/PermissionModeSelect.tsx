@@ -1,16 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PermissionMode } from "../bridge";
 import { t } from "../i18n";
+import { describePermission, MODES } from "../store/permissionCopy";
 import { useChat } from "../store/chatStore";
-
-// 权限档位（参考 Claude Code 的权限模式），从保守到放开。与 Go 端 permission.Modes() 一一对应。
-// label / desc 是中文原文，渲染时用 t() 翻译。
-export const MODES: { value: PermissionMode; label: string; desc: string }[] = [
-  { value: "readonly", label: "只读", desc: "只能读文件和列目录，写文件、执行命令一律拒绝" },
-  { value: "default", label: "默认", desc: "读操作直接放行，写文件和执行命令前询问" },
-  { value: "accept_edits", label: "自动接受编辑", desc: "读写文件直接放行，执行命令前仍询问" },
-  { value: "auto", label: "全部放行", desc: "所有操作都不再询问，包括执行任意命令" },
-];
 
 const TONE: Record<PermissionMode, string> = {
   readonly: "border-line text-muted",
@@ -63,9 +55,7 @@ export default function PermissionModeSelect() {
 export function usePermissionDescription() {
   const mode = useChat((s) => s.permissionMode);
   const type = useChat((s) => s.profiles.find((p) => p.name === s.provider)?.type);
-  return type === "codex" && (mode === "default" || mode === "accept_edits")
-    ? t("Codex 可在工作区内自动写入和运行命令；越界或需要提升权限时可能询问。")
-    : t(MODES.find((m) => m.value === mode)?.desc ?? "");
+  return describePermission(type, mode);
 }
 
 // "全部放行"的危险确认。刻意不提供 Enter 快捷确认，默认焦点在"取消"上，Esc 取消。

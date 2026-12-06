@@ -27,7 +27,7 @@ export default function UpdateButton() {
           : t("检查更新");
     return (
       <button
-        className={`${base} ${failed ? "bg-warn/10 font-medium text-warn hover:bg-warn/15" : "text-muted hover:text-fg"}`}
+        className={`${base} ${!failed && !checking && !skippedLatest ? "studio-update-idle" : ""} ${failed ? "bg-warn/10 font-medium text-warn hover:bg-warn/15" : "text-muted hover:text-fg"}`}
         onClick={openDialog}
         title={hint}
         aria-label={failed ? t("更新检查失败，点击重试") : hint}

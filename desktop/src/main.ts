@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Activity, alertText, type Alert } from "./activity";
+import { Activity, ApprovalLatency, alertText, type Alert } from "./activity";
 import { handlePreview, PREVIEW_SCHEME, PreviewStore } from "./preview";
 import { HarnessManager } from "./harness";
 import { availableEngines, electronSpawner } from "./harness-electron";
@@ -60,6 +60,7 @@ let settings: ShellSettings = defaultSettings();
 let settingsFile: SettingsFile | undefined;
 let registeredShortcut: string | undefined;
 const activity = new Activity();
+const approvalLatency = process.env.MOSAIC_DEBUG_APPROVAL_LATENCY === "1" ? new ApprovalLatency() : null;
 
 const paths = resolvePaths({ packaged: app.isPackaged, resources: process.resourcesPath, appDir: app.getAppPath(), env: process.env });
 
@@ -89,11 +90,14 @@ async function startSidecar(): Promise<Sidecar> {
     onHost: createHostHandler({ window: () => win, quit: () => app.quit(), harness: () => harnessMgr }),
   });
   sc.on("event", (data) => {
+    const timing = approvalLatency?.handle(data, !!win && !win.isDestroyed() && win.isFocused(), performance.now());
+    if (timing) console.info("[mosaic approval latency]", JSON.stringify(timing));
     const alert = activity.handle(data);
     if (alert) notify(alert);
     broadcast("mosaic:event", data);
   });
   sc.on("exit", (info: { code: number | null; expected: boolean }) => {
+    approvalLatency?.clear();
     if (quitting || info.expected) return;
     console.error(`后端意外退出（${info.code}）`);
     broadcast("mosaic:event", null); // 让界面知道：不再有事件了（界面收到 null 会忽略）

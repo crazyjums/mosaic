@@ -91,7 +91,7 @@ describe("多会话并发（前端）", () => {
     expect(useChat.getState().stash.A).toBeUndefined();
   });
 
-  it("后台会话的权限请求：会话列表标记待确认并提示；回到该会话后弹窗在那里", async () => {
+  it("后台审批不打断当前会话，回到该会话后可处理", async () => {
     turnStart("A");
     running = ["A"];
     await useChat.getState().newSession();
@@ -99,13 +99,25 @@ describe("多会话并发（前端）", () => {
     let s = useChat.getState();
     expect(s.activity.A.waiting).toBe(1);
     expect(s.permissions).toEqual([]); // 当前是 B，弹窗不会跳出来盖住 B
-    expect(s.toast).toContain("会话A");
+    expect(s.toast).toBeNull();
 
     await useChat.getState().loadSession("A");
     s = useChat.getState();
     expect(s.permissions.map((p) => p.request_id)).toEqual(["p1"]);
     await useChat.getState().respondPermission("p1", "allow");
     expect(fake.respondPermission).toHaveBeenCalledWith("p1", "allow");
+  });
+
+  it("切换回后台会话期间收到审批结果，不会用旧快照复活弹窗", async () => {
+    turnStart("A");
+    running = ["A"];
+    await useChat.getState().newSession();
+    ev("permission_request", { request_id: "race", call_id: "c", tool: "write_file", risk: "write", summary: "写入测试", input: {} }, "A");
+    const loading = useChat.getState().loadSession("A");
+    ev("permission_resolved", { request_id: "race", call_id: "c", decision: "deny" }, "A");
+    await loading;
+    expect(useChat.getState().permissions).toEqual([]);
+    expect(useChat.getState().activity.A).toBeUndefined();
   });
 
   it("后台会话跑完：标记有新结果，没有后续消息时丢掉后台状态；打开后清除标记", async () => {

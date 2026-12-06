@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Activity, alertText } from "../src/activity";
+import { Activity, ApprovalLatency, alertText } from "../src/activity";
 
 const ev = (type: string, session_id: string, data: Record<string, unknown> = {}) => ({ type, session_id, data });
 
@@ -39,4 +39,16 @@ test("乱七八糟的事件被忽略", () => {
     assert.equal(a.handle(bad), undefined);
   }
   assert.equal(a.count, 0);
+});
+
+test("审批延时只匹配同会话同请求，取消清理，不记录请求详情", () => {
+  const a = new ApprovalLatency();
+  a.handle(ev("permission_request", "a", { request_id: "p", tool: "shell" }), false, 100);
+  a.handle(ev("permission_request", "a", { request_id: "p" }), true, 200);
+  assert.equal(a.handle(ev("permission_resolved", "b", { request_id: "p" }), true, 300), undefined);
+  assert.deepEqual(a.handle(ev("permission_resolved", "a", { request_id: "p" }), true, 650), { waitMs: 550, windowFocused: false });
+  assert.equal(a.handle(ev("permission_resolved", "a", { request_id: "p" }), true, 700), undefined);
+  a.handle(ev("permission_request", "a", { request_id: "p2" }), false, 800);
+  a.handle(ev("turn_end", "a", { reason: "cancelled" }), false, 850);
+  assert.equal(a.handle(ev("permission_resolved", "a", { request_id: "p2" }), true, 950), undefined);
 });

@@ -210,10 +210,6 @@ export const useChat = create<Store>((set, get) => {
             stash: s.stash[sid] ? { ...s.stash, [sid]: { ...s.stash[sid], ...applyEvent(s.stash[sid], ev) } } : s.stash,
             activity: withActivity(s.activity, sid, ev),
           }));
-          if (ev.type === "permission_request") {
-            const name = get().sessions.find((x) => x.id === sid)?.title || t("另一个会话");
-            set({ toast: t("会话「{name}」在等你确认权限，点会话列表里的它即可处理", { name }) });
-          }
         }
         // 发送队列跟着真实事件走：后端开始新一轮 = 那条消息送达；后端拒绝 = 标记失败；一轮结束 = 轮到下一条。
         // 队列里的消息都绑定了会话，所以后台会话的事件也要处理。
@@ -302,17 +298,19 @@ export const useChat = create<Store>((set, get) => {
         const prev = get();
         const stashed = prev.stash[id];
         leaveCurrent();
-        set({ ...initialState(id), provider: prev.provider, model: prev.model, earlier: 0, loadingEarlier: false });
+        // 切换之后，目标会话的新事件已经进入当前 reducer。在请求开始时恢复快照，
+        // 而不是等返回后覆盖它，否则途中收到的审批结果可能丢失。
+        const { earlier: _e, title: _t, paged: _p, ...savedView } = stashed ?? {};
+        set({ ...initialState(id), ...savedView, provider: prev.provider, model: prev.model, earlier: 0, loadingEarlier: false });
+        const seqOnSwitch = get().lastSeq;
         try {
           const r = await backend().loadSession(id);
           const st = r.status;
           if (stashed) {
             // 这个会话在后台跑过：用后台累积的完整界面状态（包含正在输出的内容），不用后端的重放（那里没有流式到一半的消息）。
             // 后台期间历史可能超出后端的分页窗口，翻页的游标对不上，所以不再提供"加载更早"。
-            const latest = get().stash[id] ?? stashed;
-            const { earlier: _e, title: _t, paged: _p, ...view } = latest;
-            void _e; void _t; void _p;
-            set({ ...view, running: st.running, title: st.title, provider: st.provider, model: st.model, sessionUsage: st.usage, earlier: 0, ...wsFrom(st) });
+            if (get().sessionId !== id) return;
+            set((s) => ({ running: s.lastSeq === seqOnSwitch ? st.running : s.running, title: st.title, provider: st.provider, model: st.model, sessionUsage: st.usage, earlier: 0, ...wsFrom(st) }));
           } else {
             // 历史作为返回值一次性给出（只有最近几轮）：折叠完再 set 一次，界面只渲染一次。
             set((s) => ({

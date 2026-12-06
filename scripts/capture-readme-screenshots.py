@@ -33,13 +33,11 @@ def capture(url: str) -> None:
         # accessing a local workspace or sending requests to an external model.
         page.get_by_role("textbox", name="消息输入框").fill("帮我制作一个示例网页，并说明实现步骤")
         page.get_by_role("button", name="发送").click()
-        # The permission button includes a keyboard hint (accessible name
-        # "允许 Enter"); do not match exact "允许". Instead use the actual
-        # keyboard shortcut in the local fake/demo permission dialog.
+        # 明确点击单次允许；审批弹窗不再用全局 Enter 授权。
         for _ in range(90):
             dlg = page.get_by_role("alertdialog", name="需要你的确认")
             if dlg.count() and dlg.is_visible():
-                page.keyboard.press("Enter")
+                dlg.get_by_role("button", name="仅此一次允许").click()
             done = page.get_by_role("button", name="发送", exact=False)
             if done.count() and done.first.is_visible() and not dlg.is_visible():
                 # Allow the final UI event to render before capturing.
@@ -51,7 +49,7 @@ def capture(url: str) -> None:
             dlg = page.get_by_role("alertdialog", name="需要你的确认")
             if not dlg.is_visible():
                 break
-            page.keyboard.press("Enter")
+            dlg.get_by_role("button", name="仅此一次允许").click()
             page.wait_for_timeout(350)
         page.screenshot(path=str(OUT / "readme-chat.png"), animations="disabled")
 
