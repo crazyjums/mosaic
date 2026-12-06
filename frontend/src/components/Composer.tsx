@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 import { backend } from "../bridge";
 import { t } from "../i18n";
-import { ACCEPT, checkAdd, fmtSize, readAttachment, type PendingAttachment } from "../store/attachments";
+import { ACCEPT, ACCEPT_TEXT, checkAdd, fmtSize, readAttachment, type PendingAttachment } from "../store/attachments";
 import { useChat } from "../store/chatStore";
 import { isSendKey, MOD_KEY } from "../store/keys";
 import { filterSlash, parseSlash, skillText, slashQuery, toSlashItems, type SlashItem } from "../store/slash";
@@ -14,7 +14,7 @@ import PermissionModeSelect, { usePermissionDescription } from "./PermissionMode
 // 输入框：按设置的快捷键发送；可以添加图片和文本附件（选择 / 粘贴 / 拖进来）；键入 / 弹出技能菜单。
 //
 // 运行中输入框仍然可用：这时发送的消息进入待发送队列（见 store/queue.ts），这一轮结束后按顺序发出。
-// 唯一例外是在等你确认权限时：输入框暂时禁用，免得边打字边按 Enter 误批准权限弹窗。
+// 等待审批时当前会话的发送暂时禁用，不把消息发给暂停的运行。
 // 连续提交时的发送顺序：展开命令要问一次后端，不能让后提交的跑到前面去。
 let sendChain: Promise<unknown> = Promise.resolve();
 
@@ -54,11 +54,18 @@ export default function Composer() {
   const cancel = useChat((s) => s.cancel);
   const waiting = useChat((s) => s.permissions.length > 0);
   const permissionDescription = usePermissionDescription();
+  const permissionMode = useChat((s) => s.permissionMode);
+  const engineType = useChat((s) => s.profiles.find((p) => p.name === s.provider)?.type);
+  const imageUnsupported = engineType === "codex" || engineType === "claudecode" || engineType === "pi";
+  const blockedImages = imageUnsupported && pending.some((p) => p.kind === "image");
   const queued = useChat((s) => s.queue.filter((m) => m.sessionId === s.sessionId).length);
   const sendKey = useUIPrefs((s) => s.prefs.sendKey);
   const openSettings = useSettings((s) => s.show);
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  const openAttachments = () => { if (moreRef.current) moreRef.current.open = false; fileRef.current?.click(); };
+  const openTools = () => { if (moreRef.current) moreRef.current.open = false; void openSettings("permissions"); };
 
   // 键入 / 时弹出技能菜单。技能随工作区变化，所以每次开始键入 / 时重新取一次。
   const query = slashQuery(text);
@@ -99,7 +106,7 @@ export default function Composer() {
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
 
-  const canSend = (text.trim() !== "" || pending.length > 0) && !waiting;
+  const canSend = (text.trim() !== "" || pending.length > 0) && !waiting && !blockedImages;
   const submit = () => {
     if (!canSend) return;
     const attachments = pending.map((p) => p.attachment);
@@ -121,6 +128,10 @@ export default function Composer() {
       const r = await readAttachment(f);
       if (!r.ok) {
         errors.push(r.error);
+        continue;
+      }
+      if (r.item.kind === "image" && imageUnsupported) {
+        errors.push(`${r.item.name}：${t("当前引擎不支持图片，可改用文字附件或切换引擎")}`);
         continue;
       }
       const err = checkAdd(current, r.item);
@@ -186,7 +197,14 @@ export default function Composer() {
     <div className="studio-composer shrink-0">
       <div className="mx-auto max-w-[var(--content-width)] space-y-2">
         <QueuePanel />
-        <div className="studio-composer-config flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"><ModelItem compact /><PermissionModeSelect /><span className="studio-permission-note" title={permissionDescription}>{t("当前权限：{description}", { description: permissionDescription })}</span></div>
+        <div className="studio-composer-config text-xs text-muted">
+          <ModelItem compact />
+          <PermissionModeSelect />
+          <p className={`studio-permission-note ${permissionMode === "auto" ? "text-danger" : "text-muted"}`} id="composer-permission-note">
+            {t("当前权限：{description}", { description: permissionDescription })}
+            {imageUnsupported && <span className="ml-2">{t("不支持图片附件")}</span>}
+          </p>
+        </div>
         <div
           className={`studio-input relative rounded-card border bg-panel transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-[var(--focus-ring)] ${dragging ? "border-accent ring-2 ring-[var(--focus-ring)]" : "border-line"}`}
           onDragOver={(e) => {
@@ -226,6 +244,7 @@ export default function Composer() {
               ))}
             </ul>
           )}
+          {blockedImages && <p className="mx-3 mt-2 text-xs text-warn" role="alert">{t("请先移除图片附件，或切换到支持图片的引擎")}</p>}
           {attachError && (
             <div role="alert" className="mx-3 mt-2 flex items-start gap-2 rounded-ctl border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-xs text-warn">
               <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{attachError}</span>
@@ -246,30 +265,43 @@ export default function Composer() {
             onPaste={onPaste}
             disabled={waiting}
             aria-label={t("消息输入框")}
+            aria-describedby="composer-permission-note"
           />
           <div className="studio-compose-actions flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
             <input
               ref={fileRef}
               type="file"
               multiple
-              accept={ACCEPT}
+              accept={imageUnsupported ? ACCEPT_TEXT : ACCEPT}
               className="hidden"
               onChange={(e) => {
                 void addFiles(Array.from(e.target.files ?? []));
                 e.target.value = ""; // 允许再次选择同一个文件
               }}
             />
-            <button className="flex items-center gap-1 rounded-ctl px-2 py-1 text-xs text-muted hover:bg-panel-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent" onClick={() => fileRef.current?.click()} title={t("添加附件：图片、Markdown / 纯文本文件（也可以粘贴或拖进来）")} aria-label={t("添加附件")}>
+            <button className="studio-secondary-action flex items-center gap-1 rounded-ctl px-2 py-1 text-xs text-muted hover:bg-panel-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent" onClick={openAttachments} title={t("添加附件：图片、Markdown / 纯文本文件（也可以粘贴或拖进来）")} aria-label={t("添加附件")}>
               <span aria-hidden="true">📎</span> {t("附件")}
             </button>
-            <button className="rounded-ctl px-2 py-1 text-xs text-muted hover:bg-panel-2 hover:text-fg" onClick={() => void openSettings("permissions")} title={t("查看和管理 agent 可用的工具")}>
+            <button className="studio-secondary-action rounded-ctl px-2 py-1 text-xs text-muted hover:bg-panel-2 hover:text-fg" onClick={openTools} title={t("查看和管理 agent 可用的工具")}>
               🛠 {t("工具")}
             </button>
-            <span className="hidden text-[11px] text-muted xl:inline">{hint}</span>
+            <details className="studio-compose-more relative shrink-0" ref={moreRef} onKeyDown={(event) => {
+              if (event.key !== "Escape" || !event.currentTarget.open) return;
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }}>
+              <summary className="cursor-pointer rounded-ctl px-2 py-1 text-xs text-muted hover:bg-panel-2">{t("更多操作")}</summary>
+              <div className="absolute bottom-full left-0 z-20 mb-1 grid w-max min-w-24 gap-1 rounded-ctl border border-line bg-panel p-1 text-left text-xs shadow-pop">
+                <button className="rounded-ctl px-2 py-1.5 text-left hover:bg-panel-2" onClick={openAttachments}>{t("添加附件")}</button>
+                <button className="rounded-ctl px-2 py-1.5 text-left hover:bg-panel-2" onClick={openTools}>{t("工具")}</button>
+              </div>
+            </details>
+            <span className="studio-compose-hint text-[11px] text-muted">{hint}</span>
             <div className="flex-1" />
             {running && (
               <button
-                className="flex items-center gap-1.5 rounded-ctl border border-danger/50 px-3 py-1.5 text-sm text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+                className="flex shrink-0 items-center gap-1.5 rounded-ctl border border-danger/50 px-3 py-1.5 text-sm text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
                 onClick={() => void cancel()}
                 title={queued > 0 ? t("只停止当前这一轮；待发送的 {n} 条消息会保留", { n: queued }) : t("停止当前这一轮")}
               >
@@ -277,7 +309,7 @@ export default function Composer() {
                 {t("停止")}
               </button>
             )}
-            <button className="btn-primary px-4" onClick={submit} disabled={!canSend} title={running ? t("加入待发送队列：这一轮结束后自动发出") : undefined}>
+            <button className="btn-primary shrink-0 whitespace-nowrap px-4" onClick={submit} disabled={!canSend} title={running ? t("加入待发送队列：这一轮结束后自动发出") : undefined}>
               {running ? t("加入队列") : t("发送")} <span aria-hidden="true">↑</span>
             </button>
           </div>

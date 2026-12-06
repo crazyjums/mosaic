@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent } from "../protocol/events";
-import { applyActivity, reconcileRunning } from "./activity";
+import { applyActivity, pendingApprovals, reconcileRunning } from "./activity";
 
 const ev = (type: string, data: unknown = {}): AgentEvent => ({ v: 1, id: "e", seq: 1, session_id: "s", agent_id: "main", ts: "", type, data }) as unknown as AgentEvent;
 
@@ -35,4 +35,13 @@ describe("reconcileRunning", () => {
     expect(out.c).toEqual({ running: true, waiting: 0, unread: false });
     expect(out.cur).toBeUndefined();
   });
+});
+
+it("顶部只统计后台待审批，处理完第一个后可进入下一个", () => {
+  const waiting = (n: number) => ({ running: true, waiting: n, unread: false });
+  expect(pendingApprovals({ current: waiting(3), first: waiting(2), second: waiting(1), done: waiting(0) }, "current"))
+    .toEqual({ count: 3, sessionId: "first" });
+  expect(pendingApprovals({ first: waiting(0), second: waiting(1) }, null))
+    .toEqual({ count: 1, sessionId: "second" });
+  expect(pendingApprovals({ current: waiting(3) }, "current")).toEqual({ count: 0, sessionId: null });
 });

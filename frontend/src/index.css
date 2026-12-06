@@ -375,7 +375,7 @@ body {
 .studio-welcome { margin: clamp(1rem, 9vh, 5.5rem) 0; }
 .studio-welcome h1 { margin: 0.85rem 0 0; font-size: clamp(1.85rem, 3.4vw, 2.55rem); color: var(--fg); font-weight: 640; line-height: 1.2; letter-spacing: -0.045em; overflow-wrap: anywhere; }
 .studio-eyebrow { color: var(--accent); font-size: 0.7rem; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; }
-.studio-composer { padding: 0.6rem var(--studio-gutter) 0.75rem; }
+.studio-composer { container: studio-composer / inline-size; padding: 0.6rem var(--studio-gutter) 0.75rem; }
 .studio-input { box-shadow: 0 3px 14px color-mix(in srgb, var(--fg) 7%, transparent); }
 .studio-inspector { width: clamp(17rem, 23vw, 23rem); }
 .studio-shell .mosaic-statusline { min-height: 2rem; border-top: 0; background: var(--bg); }
@@ -385,12 +385,11 @@ body {
 .studio-session-drawer[open] { display: flex; }
 .studio-session-drawer::backdrop { background: rgb(0 0 0 / 42%); }
 .studio-session-drawer .studio-sidebar-open { width: 100%; }
-@media (max-width: 759px) {
+@media (width < 832px) {
   .studio-shell { --studio-gutter: 0.85rem; --studio-inset: 0; }
   .studio-main { border-inline: 0; border-top: 0; border-radius: 0; }
   .studio-header { padding-inline: 0.5rem 0.8rem; min-height: 3.2rem; }
   .studio-welcome { margin: clamp(0.7rem, 6vh, 3.5rem) 0 1rem; }
-  .studio-permission-note { display: none; }
   .studio-compose-actions { column-gap: 0.25rem; }
 }
 
@@ -398,7 +397,7 @@ body {
 .studio-inspector-drawer .studio-inspector-host,
 .studio-inspector-drawer .studio-inspector { width: 100%; }
 .studio-inspector-drawer .studio-inspector { border: 0; }
-@media (max-width: 759px) {
+@media (width < 832px) {
   .studio-session-drawer:not(.studio-inspector-drawer) { padding: 0.5rem; }
   .studio-header { gap: 0.35rem; }
 }
@@ -407,9 +406,38 @@ body {
 .studio-messages { max-width: calc(var(--content-width) + var(--studio-gutter) * 2); }
 .studio-status-items { scrollbar-width: thin; scroll-padding-inline: 0.25rem; }
 .studio-update { max-width: min(11rem, 22vw); }
-@media (min-width: 760px) and (max-width: 860px) {
+@media (832px <= width <= 900px) {
   .studio-demo-badge { display: none; }
 }
-@media (max-width: 759px) {
+@media (width < 832px) {
   .studio-update { max-width: 5.5rem; padding-inline: 0.25rem; }
+}
+
+/* 密度取决于实际聊天区宽度，避免开关两侧面板时挤走发送按钮。 */
+.studio-composer-config { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.studio-permission-note { flex: 1 1 15rem; overflow-wrap: anywhere; }
+.studio-compose-actions { flex-wrap: nowrap; }
+.studio-compose-more, .studio-compose-hint { display: none; }
+@container studio-composer (width > 45rem) { .studio-compose-hint { display: inline; } }
+@container studio-composer (width < 36rem) {
+  .studio-compose-actions .studio-secondary-action { display: none; }
+  .studio-compose-more { display: block; }
+  .studio-permission-note { flex-basis: 100%; }
+}
+.studio-approval { font-size: 0.7rem; }
+@media (max-width: 620px) {
+  .studio-header:has(.studio-approval) .studio-breadcrumb { display: none; }
+}
+.studio-permission-dialog { position: fixed; inset: 0; margin: auto; width: min(32rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; background: transparent; color: var(--fg); }
+.studio-permission-dialog::backdrop { background: rgb(0 0 0 / 50%); }
+
+@container studio-composer (width < 29rem) {
+  .studio-composer-config { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .studio-composer-config > span { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.15rem; }
+  .studio-composer-config > select { max-width: 40cqw; }
+  .studio-permission-note { grid-column: 1 / -1; }
+}
+@media (max-width: 460px) {
+  /* 待审批时优先留给会话名；新版本、故障、更新进度照常显示。 */
+  .studio-header:has(.studio-approval) .studio-update-idle { display: none; }
 }

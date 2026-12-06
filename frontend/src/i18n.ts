@@ -28,6 +28,19 @@ export function t(zh: string, vars?: Record<string, string | number>): string {
 }
 
 export const EN: Record<string, string> = {
+  "待审批 {n}": "Approvals {n}",
+  "其他会话有 {n} 项待审批": "{n} approvals pending in other sessions",
+  "打开待审批会话（共 {n} 项）": "Open a session awaiting approval ({n} pending)",
+  "仅此一次允许": "Allow once",
+  "尚未确认引擎，权限行为取决于模型配置": "Permission behavior depends on the selected engine",
+  "工作区内写文件与运行命令不询问；越界或提权时可能询问": "Workspace writes and commands do not prompt; outside the workspace or with elevated privileges, you may be asked",
+  "只读沙箱；需要额外权限的操作可能询问": "Read-only sandbox; actions requiring extra permissions may prompt",
+  "不询问，也不使用 Codex 沙箱": "No approval prompts and no Codex sandbox",
+  "规划模式；不修改文件": "Plan mode; files are not modified",
+  "当前引擎不支持图片，可改用文字附件或切换引擎": "This engine does not accept images. Attach a text file or switch engines.",
+  "不支持图片附件": "Image attachments unsupported",
+  "请先移除图片附件，或切换到支持图片的引擎": "Remove image attachments or switch to an engine that supports them",
+  "更多操作": "More actions",
   "内置引擎": "Built-in",
   "引擎：{engine}": "Engine: {engine}",
   "Codex 可在工作区内自动写入和运行命令；越界或需要提升权限时可能询问。": "Codex can write and run commands within the workspace; actions outside it or requiring elevated permissions may prompt.",

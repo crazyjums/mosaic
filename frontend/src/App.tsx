@@ -18,6 +18,7 @@ import EditableTitle from "./components/EditableTitle";
 import StatusBar from "./components/StatusBar";
 import { onShellNavigate } from "./bridge/electron";
 import { t } from "./i18n";
+import { pendingApprovals } from "./store/activity";
 import { useChat } from "./store/chatStore";
 import { useUpdate } from "./store/updateStore";
 import { useUIPrefs } from "./store/uiPrefs";
@@ -33,7 +34,8 @@ export default function App() {
   const contextPanel = useUIPrefs((s) => s.prefs.contextPanel);
   const sideTab = useUIPrefs((s) => s.prefs.sideTab);
   const artifactCount = useArtifactCount();
-  const narrow = useMedia("(max-width: 759px)");
+  // 内容区需容纳编辑器；避开旧断点附近侧栏仍占空间的情况。
+  const narrow = useMedia("(width < 832px)");
   const inlineInspector = useMedia("(min-width: 1120px)");
   const [showSessions, setShowSessions] = useState(false);
   const [inspector, setInspector] = useState<"context" | "artifacts" | null>(null);
@@ -101,6 +103,7 @@ export default function App() {
           </span>}
           <HeaderTitle title={title} />
           <div className="flex-1" />
+          <PendingApprovalButton />
           <UpdateButton />
           {/* 窄窗口临时用抽屉，不改桌面端保存的展开偏好。 */}
           <div className="flex shrink-0 items-center gap-1">
@@ -160,6 +163,36 @@ export default function App() {
       <SettingsDialog />
     </div>
   );
+}
+
+function PendingApprovalButton() {
+  const activity = useChat((s) => s.activity);
+  const current = useChat((s) => s.sessionId);
+  const activeCount = useChat((s) => s.permissions.length);
+  const loadSession = useChat((s) => s.loadSession);
+  const [opening, setOpening] = useState(false);
+  const { count, sessionId } = pendingApprovals(activity, current);
+  const total = count + activeCount;
+  useEffect(() => {
+    if (!total) return;
+    const previous = document.title;
+    document.title = `${t("待审批 {n}", { n: total })} · Mosaic`;
+    return () => { document.title = previous; };
+  }, [total]);
+
+  return <>
+    <span className="sr-only" role="status">{count > 0 ? t("其他会话有 {n} 项待审批", { n: count }) : ""}</span>
+    {sessionId && <button
+      type="button"
+      className="studio-approval shrink-0 whitespace-nowrap rounded-full border border-warn/40 bg-warn/10 px-2 py-1 font-semibold text-warn focus-visible:outline-2 focus-visible:outline-accent"
+      aria-label={t("打开待审批会话（共 {n} 项）", { n: count })}
+      disabled={opening}
+      onClick={() => {
+        setOpening(true);
+        void loadSession(sessionId).finally(() => setOpening(false));
+      }}
+    >{t("待审批 {n}", { n: count })}</button>}
+  </>;
 }
 
 function useMedia(query: string) {

@@ -22,7 +22,8 @@ const TEXT_EXT = new Set(
 const TEXT_NAMES = new Set(["readme", "license", "makefile", "dockerfile", "changelog", "authors", "notice", ".gitignore", ".editorconfig", ".env"]);
 
 /** 文件选择框的 accept 属性 */
-export const ACCEPT = ["image/*", ...[...TEXT_EXT].map((e) => "." + e), "text/*"].join(",");
+export const ACCEPT_TEXT = [...[...TEXT_EXT].map((e) => "." + e), "text/*"].join(",");
+export const ACCEPT = "image/*," + ACCEPT_TEXT;
 
 export type FileKind = "image" | "text" | "unsupported";
 

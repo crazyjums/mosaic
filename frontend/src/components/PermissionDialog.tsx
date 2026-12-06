@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Decision } from "../protocol/events";
 import { useChat } from "../store/chatStore";
 import { t } from "../i18n";
@@ -21,19 +21,16 @@ export default function PermissionDialog() {
 
   const answer = (d: Decision) => req && void respond(req.request_id, d);
 
-  // 键盘快捷键：Enter 允许，Esc 拒绝。
+  // 原生模态限制焦点。默认聚焦“稍后处理”，连续输入 Enter 不会授权。
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const laterRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!req || hidden) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") answer("deny");
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        answer("allow");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    const dialog = dialogRef.current;
+    if (!dialog || hidden || !req) return;
+    if (!dialog.open) dialog.showModal();
+    laterRef.current?.focus();
+    return () => { if (dialog.open) dialog.close(); };
+  }, [req?.request_id, hidden]);
 
   if (!req) return null;
   if (hidden) {
@@ -48,7 +45,8 @@ export default function PermissionDialog() {
     );
   }
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-6" role="alertdialog" aria-modal="true" aria-label={t("需要你的确认")}>
+    <dialog ref={dialogRef} className="studio-permission-dialog" role="alertdialog" aria-modal="true" aria-label={t("需要你的确认")}
+      onCancel={(event) => { event.preventDefault(); setSnoozed(req.request_id); }}>
       <div className="shadow-pop w-full max-w-lg rounded-modal border border-line bg-panel">
         <div className="border-b border-line px-5 py-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-warn">
@@ -63,12 +61,12 @@ export default function PermissionDialog() {
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-code px-5 py-3 font-mono text-xs text-muted">
           {JSON.stringify(req.input, null, 2)}
         </pre>
-        <div className="flex justify-end gap-2 border-t border-line px-5 py-3 text-sm">
-          <button className="mr-auto rounded-ctl px-3 py-1.5 text-muted hover:bg-panel-2 hover:text-fg" onClick={() => setSnoozed(req.request_id)} title={t("先去看别的会话，这个请求继续等你")}>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3 text-sm">
+          <button ref={laterRef} className="mr-auto rounded-ctl px-3 py-1.5 text-muted hover:bg-panel-2 hover:text-fg" onClick={() => setSnoozed(req.request_id)} title={t("先去看别的会话，这个请求继续等你")}>
             {t("稍后处理")}
           </button>
           <button className="rounded-ctl px-3 py-1.5 text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-danger" onClick={() => answer("deny")}>
-            {t("拒绝")} <kbd className="ml-1 text-[10px] opacity-60">Esc</kbd>
+            {t("拒绝")}
           </button>
           {!req.sensitive && (
             <button className="btn" onClick={() => answer("allow_session")}>
@@ -76,10 +74,10 @@ export default function PermissionDialog() {
             </button>
           )}
           <button className="btn-primary" onClick={() => answer("allow")}>
-            {t("允许")} <kbd className="ml-1 text-[10px] opacity-70">Enter</kbd>
+            {t("仅此一次允许")}
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
