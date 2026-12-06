@@ -11,7 +11,7 @@ export default function UpdateButton() {
   const state = updateIndicator({ info, seen, status }, skipped);
   const pct = status.total > 0 ? Math.min(100, Math.round((status.done / status.total) * 100)) : 0;
 
-  const base = "mr-2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs";
+  const base = "studio-update inline-flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs";
   if (state === "none") {
     // 检查失败与禁用状态不是“没更新”。明确显示在标题栏，避免用户误以为检测成功。
     const reason = autoEnabled ? (info?.disabled || autoError) : "";
@@ -34,7 +34,7 @@ export default function UpdateButton() {
         disabled={checking}
       >
         {failed && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-warn" />}
-        {checking ? t("正在检查…") : failed ? t("更新检查失败") : skippedLatest ? t("已跳过 {v}", { v: info!.latest }) : noAutomaticCheck ? t("手动检查更新") : t("检查更新")}
+        <span className="truncate">{checking ? t("正在检查…") : failed ? t("更新检查失败") : skippedLatest ? t("已跳过 {v}", { v: info!.latest }) : noAutomaticCheck ? t("手动检查更新") : t("检查更新")}</span>
       </button>
     );
   }
@@ -57,7 +57,7 @@ export default function UpdateButton() {
       title={state === "busy" ? t("更新在后台进行，点击查看进度") : state === "ready" ? (applyQueued ? t("已排队：当前对话全部结束后会自动安装并重启") : t("新版本已下载，点击选择是否现在安装")) : t("查看更新内容")}
     >
       {state !== "busy" && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-on-accent" />}
-      {label}
+      <span className="truncate">{label}</span>
     </button>
   );
 }

@@ -76,7 +76,7 @@ export default function WorkspacePicker({ variant, full = false }: { variant: "s
 
   const menu = open && (
     <div
-      className={`absolute z-30 w-80 overflow-hidden rounded-lg border border-line bg-panel text-left text-sm shadow-xl ${variant === "statusbar" ? "bottom-full left-0 mb-2" : "left-1/2 top-full mt-2 -translate-x-1/2"}`}
+      className={`absolute z-30 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-line bg-panel text-left text-sm shadow-xl ${variant === "statusbar" ? "bottom-full left-0 mb-2" : "left-1/2 top-full mt-2 -translate-x-1/2"}`}
       role="menu"
     >
       <div className="border-b border-line px-3 py-2 text-[11px] text-muted">{t("当前会话的工作区")}</div>
@@ -104,11 +104,12 @@ export default function WorkspacePicker({ variant, full = false }: { variant: "s
 
   if (variant === "card") {
     return (
-      <div ref={ref} className="relative mx-auto mt-6 max-w-md">
+      <div ref={ref} className="relative mt-6 max-w-lg">
         <button
           className={`flex w-full items-center gap-3 rounded-lg border bg-panel px-4 py-3 text-left hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-60 ${missing ? "border-danger/60" : "border-line"}`}
           onClick={() => setOpen(!open)}
           disabled={disabled}
+          aria-expanded={open}
           title={title}
         >
           <span className="text-xl">📁</span>

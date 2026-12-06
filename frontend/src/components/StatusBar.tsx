@@ -4,7 +4,7 @@ import { backend } from "../bridge";
 import { t } from "../i18n";
 import { useGit } from "../store/gitStore";
 import { parseAnsi } from "../store/ansi";
-import { remaining, remainingTone, windowShort } from "../store/quota";
+import { quotaDisplayState, remaining, remainingTone, windowShort } from "../store/quota";
 import { useChat } from "../store/chatStore";
 import type { ChatGPTUsage } from "../bridge";
 import { contextTokens, currentStep, fmtDuration, fmtLatency, fmtTokens, fmtUSD, modelMeta, sessionCost, ttft } from "../store/metrics";
@@ -31,14 +31,16 @@ export default function StatusBar() {
     .map((it) => ({ id: it.id, node: <Item id={it.id} /> }));
 
   return (
-    <div className="mosaic-statusline flex w-full shrink-0 items-center gap-x-4 overflow-x-auto border-t border-line bg-side px-4 py-1 text-[11px] text-muted">
+    <div className="mosaic-statusline flex w-full min-w-0 shrink-0 items-center gap-2 border-t border-line bg-side px-3 text-[11px] text-muted">
+      <div className="studio-status-items flex min-w-0 flex-1 items-center overflow-x-auto py-1">
       {rendered.map(({ id, node }) => (
         // statusline-item 的分隔线和"空项隐藏"写在 index.css 里
         <span key={id} className="statusline-item">
           {node}
         </span>
       ))}
-      <button className="ml-auto pl-3 text-muted/70 hover:text-fg" aria-label={t("自定义状态栏")} title={t("自定义状态栏")} onClick={() => void openSettings("statusline")}>
+      </div>
+      <button className="shrink-0 rounded px-1.5 py-1 text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent" aria-label={t("自定义状态栏")} title={t("自定义状态栏")} onClick={() => void openSettings("statusline")}>
         ⚙
       </button>
     </div>
@@ -380,11 +382,12 @@ function ChatGPTQuotaItem() {
   }, [open]);
 
   if (!isChatGPT || !u?.logged_in) return null;
-  const windows = u.quota?.windows ?? [];
+  const state = quotaDisplayState(u);
+  const windows = state === "account" ? u.quota?.windows ?? [] : [];
   let label: ReactNode;
-  if (u.limit_hit_at) {
+  if (state === "exhausted") {
     label = <span className="text-danger">{t("⚠ GPT 额度已用完")}</span>;
-  } else if (windows.length > 0) {
+  } else if (state === "account") {
     label = (
       <>
         GPT{" "}
@@ -402,14 +405,14 @@ function ChatGPTQuotaItem() {
     );
   } else {
     const total = (w: ChatGPTUsage["last_5h"]) => fmtTokens(w.input_tokens + w.output_tokens);
-    label = t("GPT 5h {h} · 7d {d}", { h: total(u.last_5h), d: total(u.last_7d) });
+    label = t("GPT 本机用量 · 5h {h} · 7d {d}", { h: total(u.last_5h), d: total(u.last_7d) });
   }
 
   return (
     <span ref={ref} className="relative">
-      <button className="whitespace-nowrap hover:text-fg" onClick={() => setOpen(!open)} title={t("ChatGPT 额度（点击查看详情）")}>
+      <button className="whitespace-nowrap hover:text-fg" onClick={() => setOpen((value) => !value)} aria-expanded={open} title={t("ChatGPT 额度（点击查看详情）")}>
         {label}
-        {u.quota_enabled && u.quota_error && <span className="text-warn"> ⚠</span>}
+        {state === "lookup-failed" && <span className="ml-1.5 text-warn">{t("额度查询失败")}</span>}
       </button>
       {open && (
         // 额度项通常在状态栏最右边：卡片用 fixed 定位并限制在窗口内（左右各留 8px），高度超过可用空间时自己滚动，不再超出屏幕

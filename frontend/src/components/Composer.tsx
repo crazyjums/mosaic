@@ -183,12 +183,12 @@ export default function Composer() {
         : t("输入消息，{key}+Enter 发送，Enter 换行", { key: MOD_KEY });
 
   return (
-    <div className="shrink-0 px-7 pb-3 pt-3">
+    <div className="studio-composer shrink-0">
       <div className="mx-auto max-w-[var(--content-width)] space-y-2">
         <QueuePanel />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"><ModelItem compact /><PermissionModeSelect /><span>{t("当前权限：{description}", { description: permissionDescription })}</span></div>
+        <div className="studio-composer-config flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted"><ModelItem compact /><PermissionModeSelect /><span className="studio-permission-note" title={permissionDescription}>{t("当前权限：{description}", { description: permissionDescription })}</span></div>
         <div
-          className={`relative rounded-[18px] border-[1.5px] bg-panel shadow-card transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-[var(--focus-ring)] ${dragging ? "border-accent ring-2 ring-[var(--focus-ring)]" : "border-line"}`}
+          className={`studio-input relative rounded-card border bg-panel transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-[var(--focus-ring)] ${dragging ? "border-accent ring-2 ring-[var(--focus-ring)]" : "border-line"}`}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes("Files")) {
               e.preventDefault();
@@ -247,7 +247,7 @@ export default function Composer() {
             disabled={waiting}
             aria-label={t("消息输入框")}
           />
-          <div className="flex items-center gap-2 px-3 pb-2 pt-1">
+          <div className="studio-compose-actions flex flex-wrap items-center gap-2 px-3 pb-2 pt-1">
             <input
               ref={fileRef}
               type="file"

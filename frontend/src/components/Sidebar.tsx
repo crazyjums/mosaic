@@ -41,21 +41,22 @@ function ActivityMark({ act }: { act: { running: boolean; waiting: number; unrea
   return <span className="ml-1.5 inline-block h-1.5 w-1.5 shrink-0 self-center rounded-full bg-ok" title={t("有新的结果")} />;
 }
 
-export default function Sidebar() {
+export default function Sidebar({ onDismiss }: { onDismiss?: () => void }) {
   const { sessions, sessionId, newSession, loadSession, deleteSession, renameSession, running, backendKind } = useChat();
   const usage = useChat((s) => s.sessionUsage);
   const queue = useChat((s) => s.queue);
   const activity = useChat((s) => s.activity);
   const waitingHere = useChat((s) => s.permissions.length);
   const openSettings = useSettings((s) => s.show);
-  const collapsed = useUIPrefs((s) => s.prefs.sidebarCollapsed);
+  const collapsed = useUIPrefs((s) => s.prefs.sidebarCollapsed) && !onDismiss;
   const updatePrefs = useUIPrefs((s) => s.update);
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const phase = useAgentPhase();
   const groups = useMemo(() => groupSessions(filterSessions(sessions, query)), [sessions, query]);
-  const toggle = () => void updatePrefs({ sidebarCollapsed: !useUIPrefs.getState().prefs.sidebarCollapsed });
+  const toggle = () => onDismiss ? onDismiss() : void updatePrefs({ sidebarCollapsed: !useUIPrefs.getState().prefs.sidebarCollapsed });
+  const createSession = () => { onDismiss?.(); void newSession(); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,7 +66,7 @@ export default function Sidebar() {
       }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (useUIPrefs.getState().prefs.sidebarCollapsed) toggle();
+        if (!onDismiss && useUIPrefs.getState().prefs.sidebarCollapsed) toggle();
         setTimeout(() => searchRef.current?.focus(), 0);
       }
     };
@@ -75,12 +76,12 @@ export default function Sidebar() {
 
   if (collapsed) {
     return (
-      <aside className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-side py-2">
+      <aside className="studio-sidebar flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-side py-2">
         <MosaicMark size="sm" state={phase} className="mb-1 mt-1" />
         <button className="rail-btn" onClick={toggle} title={t("展开会话栏（Ctrl/⌘+B）")} aria-label={t("展开会话栏（Ctrl/⌘+B）")}>
           »
         </button>
-        <button className="rail-btn" onClick={() => void newSession()} title={t("＋ 新会话")} aria-label={t("＋ 新会话")}>
+        <button className="rail-btn" onClick={createSession} title={t("＋ 新会话")} aria-label={t("＋ 新会话")}>
           ＋
         </button>
         <div className="flex-1" />
@@ -92,20 +93,20 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="flex w-[var(--sidebar-width)] shrink-0 flex-col border-r border-line bg-side">
-      <div className="flex h-14 items-center gap-2.5 px-4">
+    <aside className="studio-sidebar studio-sidebar-open flex w-[var(--sidebar-width)] min-h-0 shrink-0 flex-col bg-side">
+      <div className="studio-brand flex shrink-0 items-center gap-2.5 px-3">
         <MosaicMark size="sm" state={phase} decorative={false} />
-        <span className="text-[17px] font-semibold tracking-tight">Mosaic</span>
-        {backendKind === "demo" && <span className="rounded bg-warn/15 px-1.5 py-0.5 text-[10px] text-warn">{t("演示模式")}</span>}
+        <span className="studio-wordmark text-[17px] font-semibold tracking-tight">Mosaic</span>
+        {backendKind === "demo" && <span className="studio-demo-badge shrink-0 whitespace-nowrap rounded bg-warn/15 px-1.5 py-0.5 text-[10px] text-warn">{t("演示模式")}</span>}
         <div className="flex-1" />
-        <button className="rounded-ctl px-1.5 text-muted hover:bg-panel-2 hover:text-fg" onClick={toggle} title={t("收起会话栏（Ctrl/⌘+B）")} aria-label={t("收起会话栏（Ctrl/⌘+B）")}>
-          «
+        <button className="rounded-ctl px-1.5 text-muted hover:bg-panel-2 hover:text-fg" onClick={toggle} title={onDismiss ? t("关闭") : t("收起会话栏（Ctrl/⌘+B）")} aria-label={onDismiss ? t("关闭") : t("收起会话栏（Ctrl/⌘+B）")}>
+          {onDismiss ? "✕" : "«"}
         </button>
       </div>
       <div className="space-y-2.5 px-3 pt-1">
         <button
-          className="w-full rounded-xl bg-brand px-3 py-3 text-sm font-semibold text-on-brand shadow-card hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
-          onClick={() => void newSession()}
+          className="studio-new w-full rounded-ctl px-3 py-2.5 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={createSession}
         >
           {t("＋ 新会话")}
         </button>
@@ -113,6 +114,7 @@ export default function Sidebar() {
           <span className="text-muted" aria-hidden="true">⌕</span>
           <input
             ref={searchRef}
+            autoFocus={!!onDismiss}
             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted"
             placeholder={t("搜索会话…")}
             value={query}
@@ -129,7 +131,7 @@ export default function Sidebar() {
           )}
         </label>
       </div>
-      <nav className="mt-3 flex-1 overflow-y-auto px-2 pb-3">
+      <nav className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label={t("历史会话")}>
         {sessions.length === 0 && <div className="px-2 py-2 text-xs text-muted">{t("还没有保存的会话")}</div>}
         {sessions.length > 0 && groups.length === 0 && <div className="px-2 py-2 text-xs text-muted">{t("没有匹配的会话")}</div>}
         {groups.map((g) => (
@@ -142,14 +144,23 @@ export default function Sidebar() {
               return (
                 <div
                   key={s.id}
-                  className={`group relative flex min-h-[52px] cursor-pointer items-center rounded-ctl border px-2.5 py-2 text-sm ${active ? "border-line bg-panel shadow-card" : "border-transparent hover:bg-panel-2/70"}`}
-                  onClick={() => editing !== s.id && s.id !== sessionId && void loadSession(s.id)}
+                  className={`group relative flex min-h-[52px] cursor-pointer items-center rounded-ctl border px-2.5 py-2 text-sm ${active ? "border-line bg-panel" : "border-transparent hover:bg-panel-2/70"}`}
+                  onClick={() => { if (editing !== s.id) { if (s.id !== sessionId) void loadSession(s.id); onDismiss?.(); } }}
                   aria-current={active ? "true" : undefined}
                 >
                   {/* 当前会话左侧的金色细条：与 Logo 里"正在执行"的金色拼块呼应 */}
                   {active && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gold" aria-hidden="true" />}
                   <div className="min-w-0 flex-1">
-                    <div className="flex">
+                    <div className="relative flex">
+                      {editing !== s.id && <button
+                        className="pointer-events-none absolute inset-0 rounded focus-visible:outline-2 focus-visible:outline-accent"
+                        aria-label={s.title || t("（无标题）")}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (s.id !== sessionId) void loadSession(s.id);
+                          onDismiss?.();
+                        }}
+                      />}
                       <EditableTitle
                         value={s.title}
                         placeholder={t("（无标题）")}
@@ -167,7 +178,7 @@ export default function Sidebar() {
                     </div>
                   </div>
                   {editing !== s.id && (
-                    <div className="ml-1 hidden shrink-0 group-hover:flex">
+                    <div className="ml-1 hidden shrink-0 group-hover:flex group-focus-within:flex">
                       <button
                         className="rounded px-1 text-xs text-muted hover:text-fg"
                         title={t("改名")}
@@ -199,13 +210,13 @@ export default function Sidebar() {
         ))}
       </nav>
       <div className="border-t border-line px-3 pt-3 pb-2">
-        <div className="mb-2 rounded-xl border border-line bg-panel px-3 py-2.5 text-xs">
-          <div className="mb-1 font-semibold text-muted">本会话用量</div>
-          <div className="flex justify-between gap-2 font-mono text-[11px]"><span>输入 {usage.input_tokens.toLocaleString()}</span><span>输出 {usage.output_tokens.toLocaleString()}</span></div>
+        <div className="mb-1 px-2 py-1.5 text-xs">
+          <div className="mb-1 font-semibold text-muted">{t("本会话用量")}</div>
+          <div className="flex justify-between gap-2 font-mono text-[11px]"><span>{t("输入 {n}", { n: usage.input_tokens.toLocaleString() })}</span><span>{t("输出 {n}", { n: usage.output_tokens.toLocaleString() })}</span></div>
         </div>
         <button
           className="flex w-full items-center gap-2 rounded-ctl px-2 py-2 text-left text-sm text-muted hover:bg-panel-2 hover:text-fg disabled:opacity-50"
-          onClick={() => void openSettings()}
+          onClick={() => { onDismiss?.(); void openSettings(); }}
         >
           {t("⚙ 设置")}
         </button>

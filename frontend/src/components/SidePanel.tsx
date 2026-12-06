@@ -10,7 +10,7 @@ import ContextPanel from "./ContextPanel";
 //
 //   - 最右边有一条始终可见的窄标签栏（像编辑器的侧边栏，只放图标，悬停显示名称）：点一个标签展开它；再点当前标签，或点面板上的 ›，把面板折叠回标签栏；
 //   - 两个标签共用固定宽度（26rem），切换标签时对话区及输入框不发生横向跳动；\n//   - 面板从顶到底占满高度，内容区自己滚动；
-//   - 窗口不够宽时整个右侧面板隐藏（和以前的上下文明细一致），标题栏上的按钮也一起隐藏。
+//   - 窗口不够宽时改用临时抽屉，不改变桌面展开偏好。
 
 type Tab = UIPrefs["sideTab"];
 
@@ -33,9 +33,11 @@ export function toggleSideTab(tab: Tab) {
   else void update({ contextPanel: true, sideTab: tab });
 }
 
-export default function SidePanel() {
-  const open = useUIPrefs((s) => s.prefs.contextPanel);
-  const tab = useUIPrefs((s) => s.prefs.sideTab);
+export default function SidePanel({ transient }: { transient?: { tab: Tab; onTab: (tab: Tab) => void; onDismiss: () => void } }) {
+  const desktopOpen = useUIPrefs((s) => s.prefs.contextPanel);
+  const desktopTab = useUIPrefs((s) => s.prefs.sideTab);
+  const open = !!transient || desktopOpen;
+  const tab = transient?.tab ?? desktopTab;
   const update = useUIPrefs((s) => s.update);
   const count = useArtifactCount();
   const [zoom, setZoom] = useState(false);
@@ -52,17 +54,17 @@ export default function SidePanel() {
   }, [zoom]);
 
   return (
-    <div className="hidden h-full shrink-0 lg:flex">
+    <div className="studio-inspector-host flex h-full min-w-0 shrink-0">
       {open && (
-        <section className="flex h-full w-[26rem] min-h-0 shrink-0 flex-col border-l border-line bg-side" aria-label={t(TABS.find((x) => x.id === tab)!.label)}>
+        <section className="studio-inspector flex h-full min-h-0 shrink-0 flex-col border-l border-line bg-panel" aria-label={t(TABS.find((x) => x.id === tab)!.label)}>
           <nav className="m-3 flex shrink-0 gap-1 rounded-xl border border-line bg-panel p-1" aria-label={t("右侧面板")}>
             {TABS.map((x) => <button key={x.id}
-              className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold ${tab === x.id ? "bg-accent text-on-accent" : "text-muted hover:bg-panel-2"}`}
-              onClick={() => void update({ contextPanel: true, sideTab: x.id })}
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold ${tab === x.id ? "bg-accent-soft text-accent" : "text-muted hover:bg-panel-2"}`}
+              onClick={() => transient ? transient.onTab(x.id) : void update({ contextPanel: true, sideTab: x.id })}
               aria-pressed={tab === x.id}
             >{t(x.label)} {x.id === "artifacts" && count > 0 && <span className="rounded-full bg-panel/30 px-1.5 text-[10px]">{count}</span>}</button>)}
-            {tab === "artifacts" && first && <button className="rounded-lg px-2 text-muted hover:bg-panel-2 hover:text-fg" onClick={() => setZoom(true)} aria-label={t("放大预览")}>⤢</button>}
-            <button className="rounded-lg px-2 text-muted hover:bg-panel-2 hover:text-fg" onClick={() => void update({ contextPanel: false })} aria-label={t("折叠面板")}>›</button>
+            {!transient && tab === "artifacts" && first && <button className="rounded-lg px-2 text-muted hover:bg-panel-2 hover:text-fg" onClick={() => setZoom(true)} aria-label={t("放大预览")}>⤢</button>}
+            <button className="rounded-lg px-2 text-muted hover:bg-panel-2 hover:text-fg" onClick={() => transient ? transient.onDismiss() : void update({ contextPanel: false })} aria-label={t(transient ? "关闭" : "折叠面板")}>{transient ? "✕" : "›"}</button>
           </nav>
           {tab === "context" ? <ContextPanel active /> : <ArtifactsPanel />}
         </section>

@@ -1,7 +1,7 @@
 // 应用外壳：左侧会话栏 + 右侧对话区（消息流、输入框、状态栏）+ 权限弹窗。
 // 组件只从 useChat 读状态、调用动作；事件处理全部在 store/reducer.ts。
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import ActivityPanel from "./components/ActivityPanel";
 import Composer from "./components/Composer";
 import SidePanel, { toggleSideTab, useArtifactCount } from "./components/SidePanel";
@@ -11,6 +11,8 @@ import SettingsDialog from "./components/SettingsDialog";
 import UpdateButton from "./components/UpdateButton";
 import GitWindow from "./components/GitWindow";
 import UpdateDialog from "./components/UpdateDialog";
+import NavIcon from "./components/Icons";
+import { baseName } from "./components/WorkspacePicker";
 import Sidebar from "./components/Sidebar";
 import EditableTitle from "./components/EditableTitle";
 import StatusBar from "./components/StatusBar";
@@ -31,6 +33,33 @@ export default function App() {
   const contextPanel = useUIPrefs((s) => s.prefs.contextPanel);
   const sideTab = useUIPrefs((s) => s.prefs.sideTab);
   const artifactCount = useArtifactCount();
+  const narrow = useMedia("(max-width: 759px)");
+  const inlineInspector = useMedia("(min-width: 1120px)");
+  const [showSessions, setShowSessions] = useState(false);
+  const [inspector, setInspector] = useState<"context" | "artifacts" | null>(null);
+  const workspace = useChat((s) => s.workspace);
+  const workspaceName = baseName(workspace);
+
+  useEffect(() => {
+    if (!narrow) setShowSessions(false);
+    if (inlineInspector) setInspector(null);
+  }, [narrow, inlineInspector]);
+
+  useEffect(() => {
+    if (!narrow) return;
+    const shortcuts = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "b" && key !== "k") return;
+      // 抽屉内部的快捷键交给 Sidebar；这里负责从对话区打开它。
+      if (event.target instanceof HTMLElement && event.target.closest("dialog")) return;
+      if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+      event.preventDefault();
+      setShowSessions(true);
+    };
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  }, [narrow]);
 
   useEffect(() => {
     // 自动检查更新依赖用户设置：必须先加载 updateCheck 偏好再启动调度。
@@ -54,29 +83,42 @@ export default function App() {
   );
 
   return (
-    <div key={lang} className="flex h-full flex-col bg-bg text-fg">
-      <div className="flex min-h-0 flex-1">
-      <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center border-b border-line px-7 text-sm">
+    <div key={lang} className="studio-shell flex h-full flex-col bg-bg text-fg">
+      <div className="studio-layout flex min-h-0 flex-1">
+      {!narrow && <Sidebar />}
+      <main className="studio-main flex min-w-0 flex-1 flex-col">
+        <header className="studio-header flex shrink-0 items-center border-b border-line text-sm">
+          {narrow && <button
+            className="rail-btn shrink-0"
+            aria-label={t("会话列表")}
+            aria-haspopup="dialog"
+            onClick={() => setShowSessions(true)}
+          ><NavIcon name="sidebar" /></button>}
+          {workspaceName && <span className="studio-breadcrumb hidden shrink-0 items-center gap-2 text-xs text-muted sm:flex" title={workspace}>
+            <NavIcon name="folder" />
+            <span className="max-w-32 truncate">{workspaceName}</span>
+            <span aria-hidden="true">/</span>
+          </span>}
           <HeaderTitle title={title} />
           <div className="flex-1" />
           <UpdateButton />
-          {/* 右侧面板（上下文 / 产物）只在宽窗口显示，按钮也一样；点当前展开的标签会折叠它 */}
-          <div className="hidden items-center gap-1 lg:flex">
+          {/* 窄窗口临时用抽屉，不改桌面端保存的展开偏好。 */}
+          <div className="flex shrink-0 items-center gap-1">
             <button
-              className={`rounded-md px-2 py-1 text-xs ${contextPanel && sideTab === "context" ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`}
-              onClick={() => toggleSideTab("context")}
+              className={`rounded-md px-2 py-1 text-xs ${(inlineInspector ? contextPanel && sideTab === "context" : inspector === "context") ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`}
+              onClick={() => inlineInspector ? toggleSideTab("context") : setInspector("context")}
+              aria-haspopup={inlineInspector ? undefined : "dialog"}
               title={t("显示 / 隐藏上下文明细")}
-              aria-pressed={contextPanel && sideTab === "context"}
+              aria-pressed={(inlineInspector ? contextPanel && sideTab === "context" : inspector === "context")}
             >
               {t("上下文")}
             </button>
             <button
-              className={`rounded-md px-2 py-1 text-xs ${contextPanel && sideTab === "artifacts" ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`}
-              onClick={() => toggleSideTab("artifacts")}
+              className={`rounded-md px-2 py-1 text-xs ${(inlineInspector ? contextPanel && sideTab === "artifacts" : inspector === "artifacts") ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"}`}
+              onClick={() => inlineInspector ? toggleSideTab("artifacts") : setInspector("artifacts")}
+              aria-haspopup={inlineInspector ? undefined : "dialog"}
               title={t("查看 agent 写出的文件：网页、流程图、文档")}
-              aria-pressed={contextPanel && sideTab === "artifacts"}
+              aria-pressed={(inlineInspector ? contextPanel && sideTab === "artifacts" : inspector === "artifacts")}
             >
               {t("产物")}
               {artifactCount > 0 && <span className="ml-1 rounded-full bg-accent px-1.5 text-[10px] text-on-accent">{artifactCount}</span>}
@@ -101,17 +143,53 @@ export default function App() {
             <Composer />
 
           </div>
-          <SidePanel />
+          {inlineInspector && <SidePanel />}
         </div>
       </main>
       </div>
       <StatusBar />
+      {narrow && <StudioDrawer open={showSessions} label={t("会话列表")} onDismiss={() => setShowSessions(false)}>
+        <Sidebar onDismiss={() => setShowSessions(false)} />
+      </StudioDrawer>}
+      {!inlineInspector && <StudioDrawer open={!!inspector} label={t("右侧面板")} onDismiss={() => setInspector(null)} right>
+        {inspector && <SidePanel transient={{ tab: inspector, onTab: setInspector, onDismiss: () => setInspector(null) }} />}
+      </StudioDrawer>}
       <PermissionDialog />
       <UpdateDialog />
       <GitWindow />
       <SettingsDialog />
     </div>
   );
+}
+
+function useMedia(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setMatches(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
+function StudioDrawer({ open, label, onDismiss, right = false, children }: { open: boolean; label: string; onDismiss: () => void; right?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open && dialog && !dialog.open) dialog.showModal();
+    if (!open && dialog?.open) dialog.close();
+  }, [open]);
+  return <dialog
+    ref={ref}
+    aria-label={label}
+    className={`studio-session-drawer${right ? " studio-inspector-drawer" : ""}`}
+    onClose={onDismiss}
+    onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}
+  >
+    {open && children}
+  </dialog>;
 }
 
 // 顶部的会话标题：双击或点 ✎ 改名。空会话（还没发消息）也能先起名，第一轮结束时一起保存。

@@ -6,6 +6,7 @@ import type { AssistantItem, TimelineItem } from "../store/reducer";
 import TurnView from "./TurnView";
 import UserBubble from "./UserBubble";
 import ScholarThinking from "./ScholarThinking";
+import MosaicMark from "./MosaicMark";
 import WorkspacePicker from "./WorkspacePicker";
 import { t } from "../i18n";
 
@@ -82,7 +83,7 @@ export default function MessageList() {
       style={{ overflowAnchor: "none" }}
       className="min-w-0 flex-1 overflow-y-auto"
     >
-      <div className="mx-auto max-w-[var(--content-width)] space-y-5 px-7 py-7">
+      <div className="studio-messages mx-auto max-w-[var(--content-width)] space-y-6">
         {earlier > 0 && (
           <div className="flex justify-center">
             <button className="btn text-xs" onClick={more} disabled={loadingEarlier}>
@@ -170,18 +171,22 @@ function group(timeline: TimelineItem[]): (TimelineItem | AssistantItem[])[] {
 function Empty({ demo, demoModel, noProvider }: { demo: boolean; demoModel: boolean; noProvider: boolean }) {
   const openSettings = useSettings((s) => s.show);
   return (
-    <div className="mt-24 text-center text-muted">
-      <div className="text-2xl font-semibold text-fg">Mosaic</div>
-      <p className="mt-2 text-sm">{t("自己实现的 agent harness · 思考、工具调用、权限确认全过程可视化")}</p>
+    <div className="studio-welcome text-muted">
+      <div className="flex items-center gap-2.5">
+        <MosaicMark size="sm" />
+        <span className="studio-eyebrow">Mosaic Studio</span>
+      </div>
+      <h1>{t("今天要做什么？")}</h1>
+      <p className="mt-2 text-sm">{t("选一个工作区，然后告诉 Agent 你想完成什么。")}</p>
       {/* 新会话先确认工作区：一个会话通常对应一个代码仓库 */}
       <WorkspacePicker variant="card" />
       {demo && (
-        <p className="mx-auto mt-6 max-w-md rounded-lg border border-line bg-panel px-4 py-3 text-xs">
+        <p className="mt-4 max-w-lg rounded-ctl border border-line bg-side px-4 py-3 text-xs">
           {t("当前是浏览器演示模式：没有连接 Go 后端，回放的是 fake provider 录制的事件流。随便输入一句话试试；在 Wails 桌面端中会连接真实内核。")}
         </p>
       )}
       {noProvider && (
-        <div className="mx-auto mt-6 max-w-md rounded-lg border border-line bg-panel px-4 py-3 text-xs">
+        <div className="mt-4 max-w-lg rounded-ctl border border-line bg-side px-4 py-3 text-xs">
           {t("还没有配置模型厂商。添加一个（填写 Base URL 和 API Key），或登录 ChatGPT 账号后就可以开始对话。")}
           <button className="mt-2 block w-full rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90" onClick={() => void openSettings("providers")}>
             {t("配置模型厂商")}
@@ -189,7 +194,7 @@ function Empty({ demo, demoModel, noProvider }: { demo: boolean; demoModel: bool
         </div>
       )}
       {!demo && demoModel && (
-        <div className="mx-auto mt-6 max-w-md rounded-lg border border-line bg-panel px-4 py-3 text-xs">
+        <div className="mt-4 max-w-lg rounded-ctl border border-line bg-side px-4 py-3 text-xs">
           {t("当前使用的是演示模型（按固定剧本回复，不调用真实模型）。")}
           <button className="mt-2 block w-full rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90" onClick={() => void openSettings("providers")}>
             {t("配置真实模型（Base URL + API Key）")}
