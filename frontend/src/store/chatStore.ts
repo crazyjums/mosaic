@@ -106,7 +106,7 @@ const withActivity = (act: Record<string, SessionActivity>, sid: string, ev: Par
   return next === act[sid] ? act : next ? { ...act, [sid]: next } : act;
 };
 
-export const useChat = create<Store>((set, get) => {
+export const useChat = create<Store>((set, get, { subscribe }) => {
   /** 包一层错误处理：任何动作失败都变成 toast，而不是未捕获的 Promise 异常。 */
   const guard = async (fn: () => Promise<void>) => {
     try {
@@ -303,6 +303,12 @@ export const useChat = create<Store>((set, get) => {
         const { earlier: _e, title: _t, paged: _p, ...savedView } = stashed ?? {};
         set({ ...initialState(id), ...savedView, provider: prev.provider, model: prev.model, earlier: 0, loadingEarlier: false });
         const seqOnSwitch = get().lastSeq;
+        // 原会话可能在加载途中结束，turn_end 随后会清理 stash。保留最后一次更新供失败时恢复。
+        const originalId = prev.sessionId;
+        let rollback: ChatState = prev;
+        const unsubscribe = originalId && get().stash[originalId]
+          ? subscribe((s) => { rollback = s.stash[originalId] ?? rollback; })
+          : undefined;
         try {
           const r = await backend().loadSession(id);
           const st = r.status;
@@ -325,20 +331,11 @@ export const useChat = create<Store>((set, get) => {
         } catch (e) {
           // 加载失败时后端仍停留在原会话：恢复原来的界面状态，否则 sessionId 指向一个没加载成功的会话，
           // 之后原会话的所有事件都会被 reducer 过滤掉，界面再也不响应。
-          set({
-            sessionId: prev.sessionId,
-            timeline: prev.timeline,
-            tools: prev.tools,
-            permissions: prev.permissions,
-            sessionUsage: prev.sessionUsage,
-            agents: prev.agents,
-            tasks: prev.tasks,
-            lastSeq: prev.lastSeq,
-            earlier: prev.earlier,
-            running: prev.running,
-          });
-          if (prev.sessionId) enter(prev.sessionId);
+          set({ ...pickView(rollback), earlier: prev.earlier, title: prev.title });
+          if (originalId) enter(originalId);
           throw e;
+        } finally {
+          unsubscribe?.();
         }
       }),
 

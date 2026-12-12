@@ -108,6 +108,34 @@ describe("多会话并发（前端）", () => {
     expect(fake.respondPermission).toHaveBeenCalledWith("p1", "allow");
   });
 
+  it.each([false, true])("切换失败时按最新事件恢复原会话审批（途中结束=%s）", async (ended) => {
+    const request = (id: string, sid = "A") =>
+      ev("permission_request", { request_id: id, call_id: id, tool: "write_file", risk: "write", summary: "写入测试", input: {} }, sid);
+    turnStart("A");
+    request("resolved");
+    request("pending");
+    let fail!: (error: Error) => void;
+    fake.loadSession.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const loading = useChat.getState().loadSession("B");
+    expect(useChat.getState().sessionId).toBe("B");
+    ev("permission_resolved", { request_id: "resolved", call_id: "resolved", decision: "deny" }, "A");
+    request("new");
+    if (ended) turnEnd("A");
+    const lastA = seq;
+    request("other", "B");
+    fail(new Error("切换失败"));
+    await loading;
+
+    const s = useChat.getState();
+    expect(s.sessionId).toBe("A");
+    expect(s.toast).toBe("切换失败");
+    expect(s.permissions.map((p) => p.request_id)).toEqual(ended ? [] : ["pending", "new"]);
+    expect(s.lastSeq).toBe(lastA);
+    expect(s.running).toBe(!ended);
+    expect(s.stash.A).toBeUndefined();
+    expect(s.activity.A).toBeUndefined();
+  });
+
   it("切换回后台会话期间收到审批结果，不会用旧快照复活弹窗", async () => {
     turnStart("A");
     running = ["A"];
