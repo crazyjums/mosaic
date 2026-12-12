@@ -331,7 +331,9 @@ export const useChat = create<Store>((set, get, { subscribe }) => {
         } catch (e) {
           // 加载失败时后端仍停留在原会话：恢复原来的界面状态，否则 sessionId 指向一个没加载成功的会话，
           // 之后原会话的所有事件都会被 reducer 过滤掉，界面再也不响应。
-          set({ ...pickView(rollback), earlier: prev.earlier, title: prev.title });
+          // 加载期间用户仍可修改模型，保留这些独立设置。
+          const { provider: _provider, model: _model, ...view } = pickView(rollback);
+          set({ ...view, earlier: prev.earlier });
           if (originalId) enter(originalId);
           throw e;
         } finally {
