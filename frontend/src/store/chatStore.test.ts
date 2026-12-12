@@ -34,11 +34,15 @@ describe("chatStore", () => {
 
   it("loadSession 失败时恢复原会话状态", async () => {
     fake.loadSession.mockRejectedValueOnce(new Error("session not found"));
-    await useChat.getState().loadSession("sess_missing");
+    const loading = useChat.getState().loadSession("sess_missing");
+    useChat.setState({ provider: "updated", model: "updated-model", title: "renamed" });
+    await loading;
     const s = useChat.getState();
     expect(s.sessionId).toBe("sess_cur");
     expect(s.timeline).toHaveLength(1);
     expect(s.toast).toBe("session not found");
+    expect([s.provider, s.model]).toEqual(["updated", "updated-model"]);
+    expect(s.title).toBe("renamed");
   });
 
   it("删除当前会话后切换到后端的新会话", async () => {
